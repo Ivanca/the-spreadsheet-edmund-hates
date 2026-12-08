@@ -3,6 +3,8 @@ setlocal enabledelayedexpansion
 
 set "SKIP_BRIDGE=false"
 set "MEWGENICS_MODS_FOLDER=N:\SteamLibrary\steamapps\common\Mewgenics\mods"
+set "MEWGENICS_MODS_FOLDER=C:\Program Files (x86)\Steam\steamapps\common\Mewgenics\Mewtator\mods"
+set "MEWGENICS_GAME_DIR=C:\Program Files (x86)\Steam\steamapps\common\Mewgenics"
 set "ISCC_EXE=C:\Program Files\Inno Setup 7\ISCC.exe"
 
 rem Auto-detect the Mewgenics installation: prefer the existing live folder,
@@ -13,10 +15,13 @@ if exist "N:\SteamLibrary\steamapps\common\Mewgenics\Mewgenics.exe" (
     set "MEWGENICS_GAME_DIR=%MEWGENICS_MODS_FOLDER%.."
 ) else (
     set "MEWGENICS_GAME_DIR=N:\SteamLibrary\steamapps\common\Mewgenics"
-)
-
 rem Run from the directory containing this .bat file
 cd /d "%~dp0"
+
+    set "MEWGENICS_MODS_FOLDER=%MEWGENICS_GAME_DIR%\mods"
+) else (
+    set "MEWGENICS_MODS_FOLDER=%MEWGENICS_GAME_DIR%\Mewtator\mods"
+)
 
 :parse_args
 :: If there are no more arguments, stop looping
@@ -78,12 +83,10 @@ rem Remove obj and bin folders
 if exist "obj" rmdir /S /Q "obj"
 if exist "bin" rmdir /S /Q "bin"
 
-if "%INCLUDE_INSTALLER%"=="true" (
-    rem Create installer/mod if missing
-    if not exist "installer\mod" mkdir "installer\mod"
-    if not exist "installer\mod\the_spreadsheet_edmund_hates" mkdir "installer\mod\the_spreadsheet_edmund_hates"
-    if not exist "installer\mod\the_spreadsheet_edmund_hates\swfs" mkdir "installer\mod\the_spreadsheet_edmund_hates\swfs"
-)
+rem Create installer/mod staging folder if missing
+if not exist "installer\mod" mkdir "installer\mod"
+if not exist "installer\mod\the_spreadsheet_edmund_hates" mkdir "installer\mod\the_spreadsheet_edmund_hates"
+if not exist "installer\mod\the_spreadsheet_edmund_hates\swfs" mkdir "installer\mod\the_spreadsheet_edmund_hates\swfs"
 
 if "%SKIP_BRIDGE%"=="false" (
     setlocal
@@ -188,18 +191,13 @@ if "%DEVMODE%"=="true" (
     echo Copied swflist.gon.append to !MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates\swfs\swflist.gon.append
 
     rem Example save-file copies:
-    copy /Y "%APPDATA%\Glaiel Games\Mewgenics\76561198041742179\saves\steamcampaign01 - Copy.sav" "%APPDATA%\Glaiel Games\Mewgenics\76561198041742179\saves\steamcampaign01.sav" >NUL
-    if errorlevel 1 exit /B 1
+    rem copy /Y "%APPDATA%\Glaiel Games\Mewgenics\76561198041742179\saves\steamcampaign01 - Copy.sav" "%APPDATA%\Glaiel Games\Mewgenics\76561198041742179\saves\steamcampaign01.sav" >NUL
+    rem if errorlevel 1 exit /B 1
     rem copy /Y "%APPDATA%\Glaiel Games\Mewgenics\76561198041742179\saves\steamcampaign02 - Copy.sav" "%APPDATA%\Glaiel Games\Mewgenics\76561198041742179\saves\steamcampaign02.sav"
 
     rem Copy MewjectorBridge.dll to the live Mewgenics installation
     copy /Y "MewjectorBridge.dll" "!MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates\MewjectorBridge.dll" >NUL
     @REM if errorlevel 1 exit /B 1
-
-    rem Ensure chainloader.ini exists so Mewtator can set MewtatorManifest
-    if not exist "!MEWGENICS_GAME_DIR!\chainloader.ini" (
-        copy /Y "installer\chainloader.ini" "!MEWGENICS_GAME_DIR!\chainloader.ini" >NUL
-    )
 
     rem Copy description.json metadata for the mod manager
     copy /Y "description.json" "!MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates\description.json" >NUL
