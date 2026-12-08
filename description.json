@@ -1,0 +1,7 @@
+{
+  "author": "chimplants",
+  "description": "Cat stats spreadsheet panel for Mewgenics. Requires Mewjector API v3 (chainloader + version.dll). Installs Mewjector automatically.",
+  "title": "The Spreadsheet Edmund Hates",
+  "url": "https://github.com/TuTAH1/the-spreadsheet-edmund-hates",
+  "version": "1.0.3"
+}
