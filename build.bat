@@ -2,22 +2,44 @@
 setlocal enabledelayedexpansion
 
 set "SKIP_BRIDGE=false"
-set "MEWGENICS_MODS_FOLDER=N:\SteamLibrary\steamapps\common\Mewgenics\mods"
 set "MEWGENICS_MODS_FOLDER=C:\Program Files (x86)\Steam\steamapps\common\Mewgenics\Mewtator\mods"
 set "MEWGENICS_GAME_DIR=C:\Program Files (x86)\Steam\steamapps\common\Mewgenics"
 set "ISCC_EXE=C:\Program Files\Inno Setup 7\ISCC.exe"
 
-rem Auto-detect the Mewgenics installation: prefer the existing live folder,
-rem otherwise fall back to the path in MEWGENICS_MODS_FOLDER with mods removed.
-if exist "N:\SteamLibrary\steamapps\common\Mewgenics\Mewgenics.exe" (
-    set "MEWGENICS_GAME_DIR=N:\SteamLibrary\steamapps\common\Mewgenics"
-) else if exist "%MEWGENICS_MODS_FOLDER%\..\Mewgenics.exe" (
-    set "MEWGENICS_GAME_DIR=%MEWGENICS_MODS_FOLDER%.."
-) else (
-    set "MEWGENICS_GAME_DIR=N:\SteamLibrary\steamapps\common\Mewgenics"
 rem Run from the directory containing this .bat file
 cd /d "%~dp0"
 
+rem Auto-detect the Mewgenics installation via Steam registry + libraryfolders.vdf.
+set "STEAM_PATH="
+for /F "tokens=2,*" %%A in ('reg query "HKCU\Software\Valve\Steam" /v SteamPath 2^>NUL') do (
+    set "STEAM_PATH=%%B"
+)
+set "STEAM_PATH=!STEAM_PATH:/=\!"
+    rem libraryfolders.vdf lists all Steam library folders
+    set "LF=%STEAM_PATH%\steamapps\libraryfolders.vdf"
+    if exist "%LF%" (
+        for /F "usebackq delims=" %%A in (`findstr /R /C:"path" "%LF%" 2^>NUL`) do (
+            set "LINE=%%A"
+            for %%B in (!LINE!) do set "LAST=%%B"
+            set "LAST=!LAST:"=!"
+            set "LAST=!LAST:\\=\!"
+            set "MANIFEST=!LAST!\steamapps\appmanifest_686060.acf"
+            if exist "!MANIFEST!" (
+                for /F "usebackq delims=" %%M in (`findstr /R /C:"installdir" "!MANIFEST!" 2^>NUL`) do (
+                    for %%B in (%%M) do set "ID=%%B"
+                    set "ID=!ID:"=!"
+                    set "GAME_CAND=!LAST!\steamapps\common\!ID!"
+                    if exist "!GAME_CAND!\Mewgenics.exe" (
+                        set "MEWGENICS_GAME_DIR=!GAME_CAND!"
+                    )
+                )
+            )
+        )
+    )
+
+
+rem Resolve the mods folder: <game>\mods if present, otherwise <game>\Mewtator\mods.
+if exist "%MEWGENICS_GAME_DIR%\mods" (
     set "MEWGENICS_MODS_FOLDER=%MEWGENICS_GAME_DIR%\mods"
 ) else (
     set "MEWGENICS_MODS_FOLDER=%MEWGENICS_GAME_DIR%\Mewtator\mods"
