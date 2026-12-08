@@ -49,11 +49,8 @@ static MJ_Log_t g_MJ_Log = nullptr;
 // -----------------------------------------------------------------------------
 // BridgeLog
 //
-// Every bootstrap decision used to be silent, so a bridge that refused
-// to install the GameLoader hook looked exactly like a mod that was
-// never loaded. Log through MJ_Log (lands in mod_logs\chainloader.log
-// under owner "MewjectorBridge"), OutputDebugString, and a plain file
-// next to this DLL for the cases where MJ_Log itself is unavailable.
+// Every bootstrap decision used to be silent, so a bridge that refused to install the GameLoader hook looked exactly like a mod that was never loaded.
+// Log through MJ_Log (lands in mod_logs\chainloader.log under owner "MewjectorBridge"), OutputDebugString, and a plain file next to this DLL for the cases where MJ_Log itself is unavailable.
 // -----------------------------------------------------------------------------
 static void BridgeLog(const char* fmt, ...)
 {
@@ -90,8 +87,7 @@ static void BridgeLog(const char* fmt, ...)
 	if (!g_MJ_Log)
 		return;
 
-	//? MJ_Log forwards the message to a printf-style logger, so any
-	//? literal '%' must be doubled to survive as a literal percent.
+	//? MJ_Log forwards the message to a printf-style logger, so any literal '%' must be doubled to survive as a literal percent.
 	char escaped[2400];
 	size_t out = 0;
 	for (size_t i = 0; line[i] && out + 2 < sizeof(escaped); ++i)
@@ -249,9 +245,7 @@ static UINT_PTR GameLoaderHook(
 
         if (!loaded)
         {
-            // No trampoline yet: future calls to GameLoaderHook will try
-            // again on the next GameLoader invocation instead of
-            // permanently bailing out.
+            // No trampoline yet: future calls to GameLoaderHook will try again on the next GameLoader invocation instead of permanently bailing out.
         }
     }
     else if (g_AotState == 1)

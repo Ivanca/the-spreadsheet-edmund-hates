@@ -14,12 +14,9 @@ public static class Exports
 	private static int _initState;
 
 	//? Single guarded entry point for every loader path:
-	//?   - "module-initializer": the chainloader (Mewtator manifest or
-	//?     ScanPath) loaded this DLL directly with LoadLibrary;
-	//?   - "bridge-mjinit": MewjectorBridge.dll called the MjInit
-	//?     export from its GameLoader hook (the original path).
-	//? Whichever fires first wins, the other becomes a no-op, so the
-	//? mod no longer depends on the bridge being loaded at all.
+//?   - "module-initializer": the chainloader (Mewtator manifest or ScanPath) loaded this DLL directly with LoadLibrary;
+//?   - "bridge-mjinit": MewjectorBridge.dll called the MjInit export from its GameLoader hook (the original path).
+//? Whichever fires first wins, the other becomes a no-op, so the mod no longer depends on the bridge being loaded at all.
 	internal static void TryInitOnce(string source)
 	{
 		if (Interlocked.CompareExchange(ref _initState, 1, 0) != 0)
@@ -53,10 +50,8 @@ public static class Exports
     [UnmanagedCallersOnly(EntryPoint = "MjInit")]
     public static void MjInit() => TryInitOnce("bridge-mjinit");
 
-	//? NativeAOT runs module initializers when the library is loaded,
-	//? which is exactly the LoadLibrary call the chainloader makes.
-	//? This makes the single-DLL (Mewtator dll support) path work
-	//? without MewjectorBridge.dll; the bridge path stays as fallback.
+	//? NativeAOT runs module initializers when the library is loaded, which is exactly the LoadLibrary call the chainloader makes.
+//? This makes the single-DLL (Mewtator dll support) path work without MewjectorBridge.dll; the bridge path stays as fallback.
 	[ModuleInitializer]
 	internal static void InitOnLoad() => TryInitOnce("module-initializer");
 }

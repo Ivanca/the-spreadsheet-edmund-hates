@@ -26,8 +26,7 @@ public static class Utils
         return value != 0;
     }
 
-    // Scans each argument as a struct pointer, chasing every pointer-sized field
-    // within the first STRUCT_SCAN_BYTES bytes, looking for a C-string == TARGET.
+    // Scans each argument as a struct pointer, chasing every pointer-sized field within the first STRUCT_SCAN_BYTES bytes, looking for a C-string == TARGET.
     // Reads a MSVC x64 std::string object at strObjPtr.
     // Layout: [+0x00] char* ptr (heap) OR char buf[16] (SSO), [+0x10] size_t size, [+0x18] size_t capacity.
     // SSO when capacity == 15: data is inline at +0x00.  Heap when capacity > 15: +0x00 is char*.
@@ -165,8 +164,7 @@ public static class Utils
 
         if (capacity <= 7)
         {
-            // Small-string optimization:
-            // UTF-16 characters are stored directly at +0x00.
+            // Small-string optimization: UTF-16 characters are stored directly at +0x00.
             return new string(
                 (char*)(obj + 0x00),
                 0,
@@ -191,15 +189,10 @@ public static class Utils
 // =====================================================================
 // ModLog
 // Always-on diagnostics for the load/init path.
-//
-// LogStr() in CatsTableMod.cs is gated by debugLogging because most of
-// its call sites are per-frame hooks. Init-time failures must never be
-// silent, so this logger always writes:
-//   1. to the Mewjector chainloader log (mod_logs\chainloader.log),
-//      via MewjectorApi.Log, when the chainloader API is available;
-//   2. to the_spreadsheet_edmund_hates.log next to this DLL, which
-//      survives even when the chainloader/Mewtator handshake is broken
-//      (that is exactly the situation where diagnostics are needed).
+// LogStr() in CatsTableMod.cs is gated by debugLogging because most of its call sites are per-frame hooks.
+// Init-time failures must never be silent, so this logger always writes:
+//   1. to the Mewjector chainloader log (mod_logs\chainloader.log) via MewjectorApi.Log when the chainloader API is available;
+//   2. to the_spreadsheet_edmund_hates.log next to this DLL, which survives even when the chainloader/Mewtator handshake is broken.
 // =====================================================================
 public static class ModLog
 {

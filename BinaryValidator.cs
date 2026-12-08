@@ -246,8 +246,7 @@ public static class BinaryValidator
                 ulong delta =
                     (ulong)rva - start;
 
-                // An RVA can fall inside the virtual part of a
-                // section without having bytes in the file.
+                // An RVA can fall inside the virtual part of a section without having bytes in the file.
                 if (delta >= section.RawSize)
                 {
                     fileOffset = -1;

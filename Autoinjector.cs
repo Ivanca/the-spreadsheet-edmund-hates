@@ -46,10 +46,8 @@ public partial class TheSpredsheetEdmundHates
 
         string[] newArgs;
         var buffer = new StringBuilder(32768);
-		//? Prefer the bridge directory when the bridge is loaded
-		//? (original behaviour). Calling through a null function
-		//? pointer when it is not loaded used to crash here, and the
-		//? bridge-less (single DLL) load path needs the fallback:
+		//? Prefer the bridge directory when the bridge is loaded (original behaviour).
+		//? Calling through a null function pointer when it is not loaded used to crash here, and the bridge-less (single DLL) load path needs the fallback:
 		//? this DLL lives in the same mod folder as the bridge did.
         string? dllDirectory = null;
         nint bridge = MewjectorApi.GetModuleHandleA("MewjectorBridge.dll");
@@ -104,8 +102,7 @@ public partial class TheSpredsheetEdmundHates
         }
         else
         {
-			//? argv[0] is the executable path; without it there is
-			//? nothing sane to splice the arguments into.
+			//? argv[0] is the executable path; without it there is nothing sane to splice the arguments into.
 			if (args.Length == 0)
 			{
 				ModLog.Write("[HOOK] HookProcessCmds: empty argv, calling original unchanged.");

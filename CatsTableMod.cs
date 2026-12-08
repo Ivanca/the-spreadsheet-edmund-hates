@@ -8,8 +8,7 @@ using System.Linq;
 
 public partial class TheSpredsheetEdmundHates
 {
-    //? Gates only the per-frame hook tracing in LogStr(). Load/init
-    //? diagnostics use ModLog and are always written (see Utils.cs).
+    //? Gates only the per-frame hook tracing in LogStr(). Load/init diagnostics use ModLog and are always written (see Utils.cs).
     static bool debugLogging = false;
 
     static unsafe delegate* unmanaged<nint, nint> updatePanelLayout;
@@ -95,8 +94,7 @@ class glaiel::SpawnDatabase <class glaiel::SpawnDatabase>
         var buffer = new StringBuilder(32768);
         uint length = GetModuleFileName(IntPtr.Zero, buffer, buffer.Capacity);
         var gamePath = buffer.ToString();
-		//? Init-path diagnostics go through ModLog (always on), not
-		//? LogStr: a gated log here is how a dead mod stayed silent.
+		//? Init-path diagnostics go through ModLog (always on), not LogStr: a gated log here is how a dead mod stayed silent.
 		ModLog.Write($"MjInit: gamePath={gamePath} length={length} GameBase=0x{MewjectorApi.GameBase:X} ownDir={MewjectorApi.GetOwnModuleDirectory()}");
         bool valid = BinaryValidator.Validate(gamePath);
 

@@ -87,8 +87,7 @@ internal static unsafe class MewjectorApi
 
         nint hMJ = GetModuleHandleA("version.dll");
 
-		//? version.dll not loaded at all usually means the chainloader
-		//? proxy is missing from the game folder, so no DLL mod can load.
+		//? version.dll not loaded at all usually means the chainloader proxy is missing from the game folder, so no DLL mod can load.
         if (hMJ == 0) {
 			ModLog.Write("MewjectorApi.Resolve failed: version.dll module not found. Is Mewjector (version.dll) installed in the Mewgenics folder?");
             return false;
@@ -109,15 +108,12 @@ internal static unsafe class MewjectorApi
 			return false;
 		}
 
-		//? Only MJ_InstallHook and MJ_GetGameBase are required by this
-		//? mod. The remaining exports are bound when present so that a
-		//? future chainloader dropping an unused export cannot silently
-		//? disable the whole mod (that used to happen here).
+		//? Only MJ_InstallHook and MJ_GetGameBase are required by this mod.
+//? The remaining exports are bound when present so that a future chainloader dropping an unused export cannot silently disable the whole mod (that used to happen here).
         if (!Bind(hMJ, "MJ_InstallHook",     out nint p0) ||
             !Bind(hMJ, "MJ_GetGameBase",     out nint p5))
         {
-			//? Fall back to the proxy exports re-exported by
-			//? MewjectorBridge.dll (same signatures, forwards to MJ).
+			//? Fall back to the proxy exports re-exported by MewjectorBridge.dll (same signatures, forwards to MJ).
 			nint hBridge = GetModuleHandleA("MewjectorBridge.dll");
 			if (hBridge != 0 &&
 			    Bind(hBridge, "MJ_InstallHook", out p0) &&
@@ -148,8 +144,7 @@ internal static unsafe class MewjectorApi
         _verifyHooks     = (delegate* unmanaged[Cdecl]<int>)p7;
 
         GameBase    = _getGameBase();
-		//? MJ_GetGameBase should never return 0 inside the game; the
-		//? main executable handle is the same address if it ever does.
+		//? MJ_GetGameBase should never return 0 inside the game; the main executable handle is the same address if it ever does.
 		if (GameBase == 0)
 			GameBase = (nuint)GetModuleHandleA(null);
         IsAvailable = true;
@@ -172,8 +167,7 @@ internal static unsafe class MewjectorApi
     /// </summary>
     public static void Log(string message)
     {
-		//? MJ_Log is optional: ModLog still records the message to the
-		//? file log when the chainloader does not export it.
+		//? MJ_Log is optional: ModLog still records the message to the file log when the chainloader does not export it.
         if (!IsAvailable || (nint)_log == 0) return;
         // Escape % → %% so printf in mewjector treats them as literals.
         string safe = message.IndexOf('%') >= 0 ? message.Replace("%", "%%") : message;
@@ -210,19 +204,16 @@ internal static unsafe class MewjectorApi
         fixed (byte* pOwner = Utf8Z(MOD_NAME))
         {
 			int result = _installHook((nuint)rva, stolenBytes, hookFn, &trampoline, priority, pOwner);
-			//? A null trampoline means this hook is NOT installed. The
-			//? caller stores it and would later call through null (or
-			//? silently lose the feature), so always leave a trace.
+			//? A null trampoline means this hook is NOT installed.
+//? The caller stores it and would later call through null (or silently lose the feature), so always leave a trace.
 			if (result == 0 || trampoline == null)
 				ModLog.Write($"MJ_InstallHook failed: RVA=0x{rva:X} priority={priority} result={result} trampoline={(nint)trampoline:X}");
 		}
         return (delegate* unmanaged<long, long, nint, nint, nint>)trampoline;
     }
 
-	//? Directory containing the_spreadsheet_edmund_hates.dll itself,
-	//? resolved from the address of one of its own exported functions.
-	//? Lets the mod find its folder (SWF assets, log file) without
-	//? depending on MewjectorBridge.dll being loaded.
+	//? Directory containing the_spreadsheet_edmund_hates.dll itself, resolved from the address of one of its own exported functions.
+//? Lets the mod find its folder (SWF assets, log file) without depending on MewjectorBridge.dll being loaded.
 	public static unsafe string? GetOwnModuleDirectory()
 	{
 		const uint GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS = 0x00000004;
