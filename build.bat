@@ -2,8 +2,8 @@
 setlocal enabledelayedexpansion
 
 set "SKIP_BRIDGE=false"
-set "MEWGENICS_MODS_FOLDER=C:\Program Files (x86)\Steam\steamapps\common\Mewgenics\Mewtator\mods"
-set "MEWGENICS_GAME_DIR=C:\Program Files (x86)\Steam\steamapps\common\Mewgenics"
+set "MEWGENICS_MODS_FOLDER=not found"
+set "MEWGENICS_GAME_DIR=not found"
 set "ISCC_EXE=C:\Program Files\Inno Setup 7\ISCC.exe"
 
 rem Run from the directory containing this .bat file
@@ -39,11 +39,15 @@ set "STEAM_PATH=!STEAM_PATH:/=\!"
 
 
 rem Resolve the mods folder: <game>\mods if present, otherwise <game>\Mewtator\mods.
-if exist "%MEWGENICS_GAME_DIR%\mods" (
-    set "MEWGENICS_MODS_FOLDER=%MEWGENICS_GAME_DIR%\mods"
+if exist "!MEWGENICS_GAME_DIR!\mods" (
+    set "MEWGENICS_MODS_FOLDER=!MEWGENICS_GAME_DIR!\mods"
 ) else (
-    set "MEWGENICS_MODS_FOLDER=%MEWGENICS_GAME_DIR%\Mewtator\mods"
+    set "MEWGENICS_MODS_FOLDER=!MEWGENICS_GAME_DIR!\Mewtator\mods"
 )
+
+echo Detected Mewgenics folder: !MEWGENICS_GAME_DIR!
+echo Detected Mewgenics mod folder: !MEWGENICS_MODS_FOLDER!
+
 
 :parse_args
 :: If there are no more arguments, stop looping
@@ -141,18 +145,14 @@ if "%SKIP_BRIDGE%"=="false" (
     rem Load the Visual Studio x64 build environment and compile the DLL
     call "!VCVARS!" || exit /B 1
 
-    cl /LD /O2 /EHsc "MewjectorBridge.cpp" /Fe:"MewjectorBridge.dll"
+    cl /LD /O2 /EHsc "the_spreadsheet_edmund_hates_MewjectorBridge.cpp" /Fe:"the_spreadsheet_edmund_hates_MewjectorBridge.dll"
     if errorlevel 1 exit /B 1
 
     rem Remove intermediate compiler files
-    if exist "MewjectorBridge.exp" del /Q "MewjectorBridge.exp"
-    if exist "MewjectorBridge.lib" del /Q "MewjectorBridge.lib"
-    if exist "MewjectorBridge.obj" del /Q "MewjectorBridge.obj"
+    if exist "the_spreadsheet_edmund_hates_MewjectorBridge.exp" del /Q "the_spreadsheet_edmund_hates_MewjectorBridge.exp"
+    if exist "MewjectorBrthe_spreadsheet_edmund_hates_MewjectorBridgeidge.lib" del /Q "the_spreadsheet_edmund_hates_MewjectorBridge.lib"
+    if exist "the_spreadsheet_edmund_hates_MewjectorBridge.obj" del /Q "the_spreadsheet_edmund_hates_MewjectorBridge.obj"
 
-    rem Copy MewjectorBridge.dll to the installer
-    copy /Y "MewjectorBridge.dll" "installer\mod\the_spreadsheet_edmund_hates\MewjectorBridge.dll" >NUL
-    if errorlevel 1 exit /B 1
-    echo Copied MewjectorBridge.dll to installer\mod\the_spreadsheet_edmund_hates\MewjectorBridge.dll
     endlocal
 ) else (
     echo Skipping MewjectorBridge build as per SKIP_BRIDGE flag.
@@ -161,7 +161,11 @@ if "%SKIP_BRIDGE%"=="false" (
 if "%INCLUDE_INSTALLER%"=="true" (
     echo Compiling installer...
     "%ISCC_EXE%" "installer\MewgenicsCatStatsInstaller.iss"
-    if errorlevel 1 exit /B 1
+    if errorlevel 1 (
+        echo Error occurred during installer build.
+        pause
+        exit /B 1
+    )
 )
 
 rem Publish the .NET mod
@@ -170,6 +174,7 @@ dotnet publish -c Release -r win-x64 --self-contained
 rem print error:
 if errorlevel 1 (
     echo Error occurred during dotnet publish -c Release -r win-x64 --self-contained
+    pause
     exit /B 1
 )
 
@@ -177,58 +182,96 @@ rem Copy the .NET mod to the installer
 copy /Y "bin\Release\net8.0-windows\win-x64\publish\the_spreadsheet_edmund_hates.dll" "installer\mod\the_spreadsheet_edmund_hates\the_spreadsheet_edmund_hates.dll" >NUL
 if errorlevel 1 (
     echo Error occurred during copy of the .NET mod to the installer.
+    pause
     exit /B 1
 )
 echo Copied the_spreadsheet_edmund_hates.dll to installer\mod\the_spreadsheet_edmund_hates\the_spreadsheet_edmund_hates.dll
 
 copy /Y "description.json" "installer\mod\the_spreadsheet_edmund_hates\description.json" >NUL
-if errorlevel 1 exit /B 1
+if errorlevel 1 (
+    echo Error occurred during copy of description.json.
+    pause
+    exit /B 1
+)
 echo Copied description.json to installer\mod\the_spreadsheet_edmund_hates\description.json
 
 rem Copy SWF files to the installer
 copy /Y "swf\house_table_stats.swf" "installer\mod\the_spreadsheet_edmund_hates\swfs\house_table_stats.swf" >NUL
-if errorlevel 1 exit /B 1
+if errorlevel 1 (
+    echo Error occurred during copy of house_table_stats.swf.
+    pause
+    exit /B 1
+)
 echo Copied house_table_stats.swf to installer\mod\the_spreadsheet_edmund_hates\swfs\house_table_stats.swf
 
 copy /Y "swf\swflist.gon.append" "installer\mod\the_spreadsheet_edmund_hates\swfs\swflist.gon.append" >NUL
-if errorlevel 1 exit /B 1
+if errorlevel 1 (
+    echo Error occurred during copy of swflist.gon.append.
+    pause
+    exit /B 1
+)
 echo Copied swflist.gon.append to installer\mod\the_spreadsheet_edmund_hates\swfs\swflist.gon.append
 
-if "%DEVMODE%"=="true" (
+if not "!MEWGENICS_MODS_FOLDER!" == "not found" (
+        
     rem Copy the .NET mod to the live Mewgenics installation while live debugging
-    copy /Y "bin\Release\net8.0-windows\win-x64\publish\the_spreadsheet_edmund_hates.dll" "!MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates\the_spreadsheet_edmund_hates.dll" >NUL
+    rem Chainloader scans mods/*.dll non-recursively, so DLL goes to mods root.
+    copy /Y "bin\Release\net8.0-windows\win-x64\publish\the_spreadsheet_edmund_hates.dll" "!MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates.dll" >NUL
     if errorlevel 1 (
         echo Error occurred during copy of the dll file to the live Mewgenics installation. Maybe the mod folder doesn't exist already?
+        pause
         exit /B 1
     )
-    echo Copied the_spreadsheet_edmund_hates.dll to !MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates\the_spreadsheet_edmund_hates.dll
+    echo Copied the_spreadsheet_edmund_hates.dll to !MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates.dll
 
-    rem Copy SWF files to the live install
+    rem Copy SWF files to the live install (assets stay inside the mod subfolder)
+    if not exist "!MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates\swfs" mkdir "!MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates\swfs"
     copy /Y "swf\house_table_stats.swf" "!MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates\swfs\house_table_stats.swf" >NUL
-    if errorlevel 1 exit /B 1
+    if errorlevel 1 (
+        echo Error occurred during copy of house_table_stats.swf.
+        pause
+        exit /B 1
+    )
     echo Copied house_table_stats.swf to !MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates\swfs\house_table_stats.swf
 
     copy /Y "swf\swflist.gon.append" "!MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates\swfs\swflist.gon.append" >NUL
-    if errorlevel 1 exit /B 1
+    if errorlevel 1 (
+        echo Error occurred during copy of swflist.gon.append.
+        pause
+        exit /B 1
+    )
     echo Copied swflist.gon.append to !MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates\swfs\swflist.gon.append
 
-    rem Example save-file copies:
-    rem copy /Y "%APPDATA%\Glaiel Games\Mewgenics\76561198041742179\saves\steamcampaign01 - Copy.sav" "%APPDATA%\Glaiel Games\Mewgenics\76561198041742179\saves\steamcampaign01.sav" >NUL
-    rem if errorlevel 1 exit /B 1
-    rem copy /Y "%APPDATA%\Glaiel Games\Mewgenics\76561198041742179\saves\steamcampaign02 - Copy.sav" "%APPDATA%\Glaiel Games\Mewgenics\76561198041742179\saves\steamcampaign02.sav"
-
-    rem Copy MewjectorBridge.dll to the live Mewgenics installation
-    copy /Y "MewjectorBridge.dll" "!MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates\MewjectorBridge.dll" >NUL
-    @REM if errorlevel 1 exit /B 1
+    rem Copy the MewjectorBridge to the live Mewgenics installation
+    copy /Y "the_spreadsheet_edmund_hates_MewjectorBridge.dll" "!MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates_MewjectorBridge.dll" >NUL
+    if errorlevel 1 (
+        echo Error occurred during copy of the bridge dll to the live Mewgenics installation.
+        pause
+        exit /B 1
+    )
+    echo Copied the_spreadsheet_edmund_hates_MewjectorBridge.dll to !MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates_MewjectorBridge.dll
 
     rem Copy description.json metadata for the mod manager
     copy /Y "description.json" "!MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates\description.json" >NUL
+    if errorlevel 1 (
+        echo Error occurred during copy of description.json.
+        pause
+        exit /B 1
+    )
 
-    rem Wait one second to ensure memory is freed up
-    C:\Windows\System32\timeout.exe /T 1 /NOBREAK >NUL
-    "!MEWGENICS_GAME_DIR!\Mewgenics.exe"
+    if "%DEVMODE%"=="true" (
+        rem Example save-file copies:
+        rem copy /Y "%APPDATA%\Glaiel Games\Mewgenics\76561198041742179\saves\steamcampaign01 - Copy.sav" "%APPDATA%\Glaiel Games\Mewgenics\76561198041742179\saves\steamcampaign01.sav" >NUL
+        rem if errorlevel 1 exit /B 1
+        rem copy /Y "%APPDATA%\Glaiel Games\Mewgenics\76561198041742179\saves\steamcampaign02 - Copy.sav" "%APPDATA%\Glaiel Games\Mewgenics\76561198041742179\saves\steamcampaign02.sav"
+
+        rem Wait one second to ensure memory is freed up
+        C:\Windows\System32\timeout.exe /T 1 /NOBREAK >NUL
+        "!MEWGENICS_GAME_DIR!\Mewgenics.exe"
+    )
 )
 
 echo.
 echo Build completed successfully.
+pause
 exit /B 0

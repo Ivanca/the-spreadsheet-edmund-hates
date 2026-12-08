@@ -50,7 +50,7 @@ public partial class TheSpredsheetEdmundHates
 		//? Calling through a null function pointer when it is not loaded used to crash here, and the bridge-less (single DLL) load path needs the fallback:
 		//? this DLL lives in the same mod folder as the bridge did.
         string? dllDirectory = null;
-        nint bridge = MewjectorApi.GetModuleHandleA("MewjectorBridge.dll");
+        nint bridge = MewjectorApi.GetModuleHandleA("the_spreadsheet_edmund_hates_MewjectorBridge.dll");
 		if (bridge != 0)
 		{
 			nint fnGetBridgeDirectory = MewjectorApi.GetProcAddress(bridge, "GetBridgeDirectory");
