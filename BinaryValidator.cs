@@ -36,7 +36,7 @@ public static class BinaryValidator
                         rva,
                         out long fileOffset))
                 {
-                    MewjectorApi.Log($"Failed to map RVA to file offset: {rva:X}");
+                    ModLog.Write($"Failed to map RVA to file offset: {rva:X}");
                     return false;
                 }
 
@@ -54,7 +54,7 @@ public static class BinaryValidator
 
                     if (read <= 0)
                     {
-                        MewjectorApi.Log($"Failed to read expected number of bytes at RVA: {rva:X}");
+                        ModLog.Write($"Failed to read expected number of bytes at RVA: {rva:X}");
                         return false;
                     }
 
@@ -68,7 +68,7 @@ public static class BinaryValidator
                 {
                     if (actualBuffer[i] != expected[i])
                     {
-                        MewjectorApi.Log($"Binary validation failed at RVA: {rva:X}");
+						ModLog.Write($"Binary validation failed at RVA: {rva:X} (first diff at +0x{i:X}: expected 0x{expected[i]:X2}, actual 0x{actualBuffer[i]:X2}). Game version mismatch?");
                         return false;
                     }
                 }
@@ -78,7 +78,7 @@ public static class BinaryValidator
         }
         catch
         {
-            MewjectorApi.Log("Exception occurred during binary validation.");
+            ModLog.Write("Exception occurred during binary validation.");
             return false;
         }
     }

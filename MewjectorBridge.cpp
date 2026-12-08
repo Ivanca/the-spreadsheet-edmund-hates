@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <cstdint>
 #include <cstdio>
+#include <cstdarg>
 
 using UINT_PTR = uintptr_t;
 
@@ -22,6 +23,13 @@ using MJ_InstallHook_t = int (__cdecl*)(
 using MJ_GetGameBase_t = UINT_PTR (__cdecl*)();
 
 // -----------------------------------------------------------------------------
+// MJ_Log / MJ_GetVersion (diagnostics + chainloader API version gate)
+// -----------------------------------------------------------------------------
+
+using MJ_Log_t = void (__cdecl*)(const char* owner, const char* fmt);
+using MJ_GetVersion_t = int (__cdecl*)();
+
+// -----------------------------------------------------------------------------
 // Game function at RVA 0x9764B0
 //
 // You said this function takes two parameters and returns void.
@@ -36,6 +44,65 @@ using GameLoaderFn = UINT_PTR (*)(UINT_PTR arg1, UINT_PTR arg2, UINT_PTR arg3);
 static HINSTANCE g_hInstance = nullptr;
 static MJ_InstallHook_t g_MJ_InstallHook = nullptr;
 static MJ_GetGameBase_t g_MJ_GetGameBase = nullptr;
+static MJ_Log_t g_MJ_Log = nullptr;
+
+// -----------------------------------------------------------------------------
+// BridgeLog
+//
+// Every bootstrap decision used to be silent, so a bridge that refused
+// to install the GameLoader hook looked exactly like a mod that was
+// never loaded. Log through MJ_Log (lands in mod_logs\chainloader.log
+// under owner "MewjectorBridge"), OutputDebugString, and a plain file
+// next to this DLL for the cases where MJ_Log itself is unavailable.
+// -----------------------------------------------------------------------------
+static void BridgeLog(const char* fmt, ...)
+{
+	char buffer[1024];
+	va_list args;
+	va_start(args, fmt);
+	vsnprintf(buffer, sizeof(buffer), fmt, args);
+	va_end(args);
+
+	char line[1200];
+	snprintf(line, sizeof(line), "[MewjectorBridge] %s", buffer);
+	OutputDebugStringA(line);
+
+	//? FILE append next to MewjectorBridge.dll (best effort only).
+	if (g_hInstance)
+	{
+		char path[MAX_PATH];
+		DWORD length = GetModuleFileNameA(g_hInstance, path, MAX_PATH);
+		if (length > 0 && length < MAX_PATH)
+		{
+			char* slash = strrchr(path, '\\');
+			if (slash)
+			{
+				strcpy_s(slash + 1, MAX_PATH - (slash + 1 - path), "MewjectorBridge.log");
+				if (FILE* f = fopen(path, "a"))
+				{
+					fprintf(f, "%s\n", line);
+					fclose(f);
+				}
+			}
+		}
+	}
+
+	if (!g_MJ_Log)
+		return;
+
+	//? MJ_Log forwards the message to a printf-style logger, so any
+	//? literal '%' must be doubled to survive as a literal percent.
+	char escaped[2400];
+	size_t out = 0;
+	for (size_t i = 0; line[i] && out + 2 < sizeof(escaped); ++i)
+	{
+		escaped[out++] = line[i];
+		if (line[i] == '%')
+			escaped[out++] = '%';
+	}
+	escaped[out] = '\0';
+	g_MJ_Log("MewjectorBridge", escaped);
+}
 
 static GameLoaderFn g_GameLoaderTrampoline = nullptr;
 
@@ -76,15 +143,28 @@ static bool ResolveMewjector()
         reinterpret_cast<MJ_GetGameBase_t>(
             GetProcAddress(hMewjector, "MJ_GetGameBase"));
 
-    if (g_MJ_InstallHook == nullptr) {
+    g_MJ_Log =
+        reinterpret_cast<MJ_Log_t>(
+            GetProcAddress(hMewjector, "MJ_Log"));
+
+    BridgeLog(
+        "version.dll resolved: MJ_InstallHook=%p MJ_GetGameBase=%p MJ_Log=%p",
+        (void*)g_MJ_InstallHook,
+        (void*)g_MJ_GetGameBase,
+        (void*)g_MJ_Log);
+
+    if (!g_MJ_InstallHook)
+    {
+        BridgeLog("Resolve failed: MJ_InstallHook missing.");
         return false;
     }
-    if (g_MJ_GetGameBase == nullptr) {
+    if (!g_MJ_GetGameBase)
+    {
+        BridgeLog("Resolve failed: MJ_GetGameBase missing.");
         return false;
     }
 
-    return g_MJ_InstallHook != nullptr &&
-           g_MJ_GetGameBase != nullptr;
+    return true;
 }
 
 
@@ -120,7 +200,14 @@ static bool LoadAotDll()
     HMODULE hDll = LoadLibraryA(dllPath);
 
     if (!hDll)
+    {
+        DWORD lastError = GetLastError();
+        BridgeLog(
+            "LoadLibraryA failed: %s (last-error=%lu)",
+            dllPath,
+            lastError);
         return false;
+    }
 
     g_AotModule = hDll;
 
@@ -131,7 +218,14 @@ static bool LoadAotDll()
             GetProcAddress(hDll, "MjInit"));
 
     if (MjInit)
+    {
+        BridgeLog("MjInit export found and called.");
         MjInit();
+    }
+    else
+    {
+        BridgeLog("MjInit export NOT found in %s — expect no hooks/UI.", dllPath);
+    }
 
     return true;
 }
@@ -150,10 +244,19 @@ static UINT_PTR GameLoaderHook(
             1,
             0) == 0)
     {
-        if (LoadAotDll())
-            InterlockedExchange(&g_AotState, 2);
-        else
-            InterlockedExchange(&g_AotState, 0);
+        const bool loaded = LoadAotDll();
+        InterlockedExchange(&g_AotState, loaded ? 2 : 0);
+
+        if (!loaded)
+        {
+            // No trampoline yet: future calls to GameLoaderHook will try
+            // again on the next GameLoader invocation instead of
+            // permanently bailing out.
+        }
+    }
+    else if (g_AotState == 1)
+    {
+        // Another thread is already in LoadAotDll — do not block here.
     }
 
     if (g_GameLoaderTrampoline)
@@ -208,16 +311,13 @@ static bool InstallBootstrapHook()
             // Do NOT install the hook and, consequently, do NOT load
             // CatsTable.dll.
 
-            // If you have CLog available in the bridge, this is preferable:
-            //
-            // CLog(
-            //     "[MewjectorBridge] SAFETY CHECK FAILED at RVA 0x%llX: "
-            //     "offset +0x%zX expected %02X, found %02X",
-            //     (unsigned long long)GAME_LOADER_RVA,
-            //     i,
-            //     EXPECTED_BYTES[i],
-            //     hookAddress[i]
-            // );
+            BridgeLog(
+                "SAFETY CHECK FAILED at RVA 0x9b9970 +0x%zX: expected %02X, found %02X "
+                "(game base 0x%p). Game version changed — hook NOT installed.",
+                i,
+                EXPECTED_BYTES[i],
+                hookAddress[i],
+                (void*)gameBase);
 
             return false;
         }
@@ -263,10 +363,10 @@ int __cdecl MJ_InstallHook(
     int priority,
     const char* owner)
 {
-    if (!g_MJ_InstallHook)
+    if (!ResolveMewjector())
     {
-        if (!ResolveMewjector())
-            return 0;
+        BridgeLog("Bridge export MJ_InstallHook called but Mewjector not resolved.");
+        return 0;
     }
 
     return g_MJ_InstallHook(
@@ -289,6 +389,10 @@ UINT_PTR __cdecl MJ_GetGameBase()
         if (!ResolveMewjector())
             return 0;
     }
+
+    BridgeLog("Bridge export MJ_GetGameBase called, returning 0x%p.", (void*)g_MJ_GetGameBase());
+
+    return g_MJ_GetGameBase();
 
     return g_MJ_GetGameBase();
 }
@@ -357,8 +461,27 @@ BOOL WINAPI DllMain(
         //
         // We only install the Mewjector hook. The actual AOT load happens
         // later when the game executes RVA 0x9764B0.
-        g_hInstance = hInstance;
-        InstallBootstrapHook();
+    char path[MAX_PATH];
+
+    DWORD length = GetModuleFileNameA(
+        hInstance,
+        path,
+        MAX_PATH
+    );
+
+    if (length > 0 && length < MAX_PATH)
+    {
+        char* slash = strrchr(path, '\\');
+        if (slash)
+        {
+            strcpy_s(slash + 1, MAX_PATH - (slash + 1 - path), "MewjectorBridge.log");
+            FILE* f = fopen(path, "w");
+            if (f) { fclose(f); }  // truncate any stale bridge log
+        }
+    }
+
+    g_hInstance = hInstance;
+    InstallBootstrapHook();
     }
 
     return TRUE;

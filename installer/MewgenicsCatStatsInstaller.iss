@@ -1,5 +1,5 @@
 #define MyAppName "The Spreadsheet Edmund Hates"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.0.3"
 
 [Setup]
 AppId={{B9D2A6E0-4E3A-4A0A-9B35-2F6C8A5C1001}
@@ -26,6 +26,7 @@ CloseApplications=no
 ;   mod\the_spreadsheet_edmund_hates\MewjectorBridge.dll
 ;   mod\the_spreadsheet_edmund_hates\swfs\swflist.gon.append
 Source: "mod\the_spreadsheet_edmund_hates\*"; DestDir: "{code:GetModInstallDir}\the_spreadsheet_edmund_hates"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "description.json"; DestDir: "{code:GetModInstallDir}\the_spreadsheet_edmund_hates"; Flags: ignoreversion
 
 ; Vendor archives.
 ; Mewjector: Release-218-3-3-1778034265.zip\release\...
@@ -355,12 +356,11 @@ begin
       'Could not install/update the Mewjector files.'#13#10#13#10 +
       'Make sure Mewgenics is closed.');
 
-  { Preserve an existing chainloader.ini, including custom settings. }
-  if HadIni then begin
-    if not CopyFile(BackupIni, DestIni, False) then
-      RaiseException('Could not restore the existing chainloader.ini.');
-  end
-  else if not FileExists(DestIni) and FileExists(VendorIni) then
+  { chainloader.ini: create a working default when missing. Without it
+    the chainloader still loads but no chainloader.ini section exists,
+    and Mewtator cannot set MewtatorManifest (mod loading may fail
+    silently). }
+  if not FileExists(DestIni) and FileExists(VendorIni) then
     if not CopyFile(VendorIni, DestIni, False) then
       RaiseException('Could not install Mewjector chainloader.ini.');
 end;
@@ -465,33 +465,31 @@ end;
 
 procedure UpdateManifest(GameDir, ModDir: String);
 var
-  Manifest, DllPath, Normalized: String;
+  Manifest, Entry: String;
   Lines: TArrayOfString;
   I, N: Integer;
 begin
 
   Manifest := PathCombine(ModDir, 'mewtator_dll_manifest.txt');
-  DllPath := PathCombine(
-    PathCombine(ModDir, 'the_spreadsheet_edmund_hates'),
-    'MewjectorBridge.dll');
-
-  Normalized := DllPath;
-  StringChangeEx(Normalized, '\', '/', False);
 
   if FileExists(Manifest) then
     LoadStringsFromFile(Manifest, Lines)
   else
     SetArrayLength(Lines, 0);
 
+  { The chainloader expects base filenames (e.g. "MewjectorBridge.dll"),
+    not full paths. Store just the DLL name for each installed DLL. }
+  Entry := 'MewjectorBridge.dll';
+
   for I := 0 to GetArrayLength(Lines) - 1 do
-    if SameText(Trim(Lines[I]), Normalized) then begin
+    if SameText(Trim(Lines[I]), Entry) then begin
       ConfigureChainloader(GameDir, Manifest);
       Exit;
     end;
 
   N := GetArrayLength(Lines);
   SetArrayLength(Lines, N + 1);
-  Lines[N] := Normalized;
+  Lines[N] := Entry;
 
   if not SaveStringsToUTF8FileWithoutBOM(
       Manifest, Lines, False) then

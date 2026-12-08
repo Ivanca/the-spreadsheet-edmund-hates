@@ -188,6 +188,84 @@ public static class Utils
     }
 }
 
+// =====================================================================
+// ModLog
+// Always-on diagnostics for the load/init path.
+//
+// LogStr() in CatsTableMod.cs is gated by debugLogging because most of
+// its call sites are per-frame hooks. Init-time failures must never be
+// silent, so this logger always writes:
+//   1. to the Mewjector chainloader log (mod_logs\chainloader.log),
+//      via MewjectorApi.Log, when the chainloader API is available;
+//   2. to the_spreadsheet_edmund_hates.log next to this DLL, which
+//      survives even when the chainloader/Mewtator handshake is broken
+//      (that is exactly the situation where diagnostics are needed).
+// =====================================================================
+public static class ModLog
+{
+	private static readonly object _lock = new();
+	private static string? _logFilePath;
+	private static bool _logPathResolved;
+
+	//? Resolve the log path lazily: next to the_spreadsheet_edmund_hates.dll.
+	public static string? GetLogFilePath()
+	{
+		if (_logPathResolved)
+			return _logFilePath;
+		_logPathResolved = true;
+		try
+		{
+			var dir = MewjectorApi.GetOwnModuleDirectory();
+			if (!string.IsNullOrEmpty(dir))
+				_logFilePath = System.IO.Path.Combine(dir, "the_spreadsheet_edmund_hates.log");
+		}
+		catch
+		{
+			// Fall through to the current-directory fallback below.
+		}
+		if (_logFilePath == null)
+		{
+			try
+			{
+				_logFilePath = System.IO.Path.Combine(
+					System.IO.Directory.GetCurrentDirectory(),
+					"the_spreadsheet_edmund_hates.log");
+			}
+			catch
+			{
+				_logFilePath = null;
+			}
+		}
+		return _logFilePath;
+	}
+
+	//? Write one line to the file log and (when available) the chainloader log.
+	public static void Write(string message)
+	{
+		try
+		{
+			lock (_lock)
+			{
+				var path = GetLogFilePath();
+				if (path != null)
+					System.IO.File.AppendAllText(path, $"[{DateTime.Now:HH:mm:ss.fff}] {message}\n");
+			}
+		}
+		catch
+		{
+			// Logging must never break mod initialization.
+		}
+		try
+		{
+			MewjectorApi.Log(message);
+		}
+		catch
+		{
+			// Logging must never break mod initialization.
+		}
+	}
+}
+
 public static class StringExtensions
 {
     public static string PadExact(this string input, int totalLength, char paddingChar = ' ', bool padLeft = false)

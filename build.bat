@@ -2,8 +2,18 @@
 setlocal enabledelayedexpansion
 
 set "SKIP_BRIDGE=false"
-set "MEWGENICS_MODS_FOLDER=E:\SteamLibrary\steamapps\common\Mewgenics\Mewtator\mods"
+set "MEWGENICS_MODS_FOLDER=N:\SteamLibrary\steamapps\common\Mewgenics\mods"
 set "ISCC_EXE=C:\Program Files\Inno Setup 7\ISCC.exe"
+
+rem Auto-detect the Mewgenics installation: prefer the existing live folder,
+rem otherwise fall back to the path in MEWGENICS_MODS_FOLDER with mods removed.
+if exist "N:\SteamLibrary\steamapps\common\Mewgenics\Mewgenics.exe" (
+    set "MEWGENICS_GAME_DIR=N:\SteamLibrary\steamapps\common\Mewgenics"
+) else if exist "%MEWGENICS_MODS_FOLDER%\..\Mewgenics.exe" (
+    set "MEWGENICS_GAME_DIR=%MEWGENICS_MODS_FOLDER%.."
+) else (
+    set "MEWGENICS_GAME_DIR=N:\SteamLibrary\steamapps\common\Mewgenics"
+)
 
 rem Run from the directory containing this .bat file
 cd /d "%~dp0"
@@ -118,8 +128,6 @@ if "%SKIP_BRIDGE%"=="false" (
     copy /Y "MewjectorBridge.dll" "installer\mod\the_spreadsheet_edmund_hates\MewjectorBridge.dll" >NUL
     if errorlevel 1 exit /B 1
     echo Copied MewjectorBridge.dll to installer\mod\the_spreadsheet_edmund_hates\MewjectorBridge.dll
-    @REM wait 1 second or we get "The process cannot access the file because it is being used by another process"
-    %windir%\System32\timeout.exe /T 1 /NOBREAK >NUL
     endlocal
 ) else (
     echo Skipping MewjectorBridge build as per SKIP_BRIDGE flag.
@@ -147,6 +155,10 @@ if errorlevel 1 (
     exit /B 1
 )
 echo Copied the_spreadsheet_edmund_hates.dll to installer\mod\the_spreadsheet_edmund_hates\the_spreadsheet_edmund_hates.dll
+
+copy /Y "description.json" "installer\mod\the_spreadsheet_edmund_hates\description.json" >NUL
+if errorlevel 1 exit /B 1
+echo Copied description.json to installer\mod\the_spreadsheet_edmund_hates\description.json
 
 rem Copy SWF files to the installer
 copy /Y "swf\house_table_stats.swf" "installer\mod\the_spreadsheet_edmund_hates\swfs\house_table_stats.swf" >NUL
@@ -184,9 +196,17 @@ if "%DEVMODE%"=="true" (
     copy /Y "MewjectorBridge.dll" "!MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates\MewjectorBridge.dll" >NUL
     @REM if errorlevel 1 exit /B 1
 
-    @REM rem Wait one second to ensure memory is freed up
-    @REM C:\Windows\System32\timeout.exe /T 1 /NOBREAK >NUL
-    "E:\SteamLibrary\steamapps\common\Mewgenics\Mewgenics.exe"
+    rem Ensure chainloader.ini exists so Mewtator can set MewtatorManifest
+    if not exist "!MEWGENICS_GAME_DIR!\chainloader.ini" (
+        copy /Y "installer\chainloader.ini" "!MEWGENICS_GAME_DIR!\chainloader.ini" >NUL
+    )
+
+    rem Copy description.json metadata for the mod manager
+    copy /Y "description.json" "!MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates\description.json" >NUL
+
+    rem Wait one second to ensure memory is freed up
+    C:\Windows\System32\timeout.exe /T 1 /NOBREAK >NUL
+    "!MEWGENICS_GAME_DIR!\Mewgenics.exe"
 )
 
 echo.
