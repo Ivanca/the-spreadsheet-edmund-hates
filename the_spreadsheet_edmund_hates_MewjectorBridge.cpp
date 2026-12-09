@@ -387,8 +387,6 @@ UINT_PTR __cdecl MJ_GetGameBase()
     BridgeLog("Bridge export MJ_GetGameBase called, returning 0x%p.", (void*)g_MJ_GetGameBase());
 
     return g_MJ_GetGameBase();
-
-    return g_MJ_GetGameBase();
 }
 
 extern "C" __declspec(dllexport)
@@ -444,7 +442,8 @@ const char* __cdecl GetBridgeDirectory()
 BOOL WINAPI DllMain(
     HINSTANCE hInstance,
     DWORD reason,
-    LPVOID reserved)
+    LPVOID reserved
+)
 {
     if (reason == DLL_PROCESS_ATTACH)
     {
@@ -455,27 +454,27 @@ BOOL WINAPI DllMain(
         //
         // We only install the Mewjector hook. The actual AOT load happens
         // later when the game executes RVA 0x9764B0.
-    char path[MAX_PATH];
+        char path[MAX_PATH];
 
-    DWORD length = GetModuleFileNameA(
-        hInstance,
-        path,
-        MAX_PATH
-    );
+        DWORD length = GetModuleFileNameA(
+            hInstance,
+            path,
+            MAX_PATH
+        );
 
-    if (length > 0 && length < MAX_PATH)
-    {
-        char* slash = strrchr(path, '\\');
-        if (slash)
+        if (length > 0 && length < MAX_PATH)
         {
-            strcpy_s(slash + 1, MAX_PATH - (slash + 1 - path), "MewjectorBridge.log");
-            FILE* f = fopen(path, "w");
-            if (f) { fclose(f); }  // truncate any stale bridge log
+            char* slash = strrchr(path, '\\');
+            if (slash)
+            {
+                strcpy_s(slash + 1, MAX_PATH - (slash + 1 - path), "MewjectorBridge.log");
+                FILE* f = fopen(path, "w");
+                if (f) { fclose(f); }  // truncate any stale bridge log
+            }
         }
-    }
 
-    g_hInstance = hInstance;
-    InstallBootstrapHook();
+        g_hInstance = hInstance;
+        InstallBootstrapHook();
     }
 
     return TRUE;
