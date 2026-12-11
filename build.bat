@@ -57,10 +57,12 @@ set "STEAM_PATH=!STEAM_PATH:/=\!"
 :mod_folder_autodetect
 
 rem Resolve the mods folder: <game>\mods if present, otherwise <game>\Mewtator\mods.
-if exist "!MEWGENICS_GAME_DIR!\mods" (
-    set "MEWGENICS_MODS_FOLDER=!MEWGENICS_GAME_DIR!\mods"
-) else (
-    set "MEWGENICS_MODS_FOLDER=!MEWGENICS_GAME_DIR!\Mewtator\mods"
+if not "!MEWGENICS_GAME_DIR!" == "not found" (
+    if exist "!MEWGENICS_GAME_DIR!\mods" (
+        set "MEWGENICS_MODS_FOLDER=!MEWGENICS_GAME_DIR!\mods"
+    ) else (
+        set "MEWGENICS_MODS_FOLDER=!MEWGENICS_GAME_DIR!\Mewtator\mods"
+    )
 )
 
 echo Detected Mewgenics folder: !MEWGENICS_GAME_DIR!
@@ -166,10 +168,17 @@ if "%SKIP_BRIDGE%"=="false" (
     cl /LD /O2 /EHsc "MewjectorBridge.cpp" /Fe:"MewjectorBridge.dll"
     if errorlevel 1 exit /B 1
 
-    rem Remove intermediate compiler files
+	rem Remove intermediate compiler files
     if exist "MewjectorBridge.exp" del /Q "MewjectorBridge.exp"
-    if exist "MewjectorBrMewjectorBridgeidge.lib" del /Q "MewjectorBridge.lib"
+    if exist "MewjectorBridge.lib" del /Q "MewjectorBridge.lib"
     if exist "MewjectorBridge.obj" del /Q "MewjectorBridge.obj"
+
+    rem Copy MewjectorBridge.dll to the installer
+    copy /Y "MewjectorBridge.dll" "installer\mod\the_spreadsheet_edmund_hates\MewjectorBridge.dll" >NUL
+    if errorlevel 1 exit /B 1
+    echo Copied MewjectorBridge.dll to installer\mod\the_spreadsheet_edmund_hates\MewjectorBridge.dll
+    @REM wait 1 second or we get "The process cannot access the file because it is being used by another process"
+    %windir%\System32\timeout.exe /T 1 /NOBREAK >NUL
 
     endlocal
 ) else (
@@ -230,7 +239,7 @@ if errorlevel 1 (
 )
 echo Copied swflist.gon.append to installer\mod\the_spreadsheet_edmund_hates\swfs\swflist.gon.append
 
-if not "!MEWGENICS_MODS_FOLDER!" == "not found" (
+if not "!MEWGENICS_GAME_DIR!" == "not found" (
         
     rem Copy the .NET mod to the live Mewgenics installation while live debugging
     rem DLL goes to the mod's subfolder.
