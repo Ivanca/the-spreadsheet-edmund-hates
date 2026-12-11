@@ -185,16 +185,6 @@ if "!INCLUDE_INSTALLER!"=="true" (
     copy /Y "MewjectorBridge.dll" "installer\mod\the_spreadsheet_edmund_hates\MewjectorBridge.dll" >NUL
     if errorlevel 1 exit /B 1
     echo Copied MewjectorBridge.dll to installer\mod\the_spreadsheet_edmund_hates\MewjectorBridge.dll
-    @REM wait 1 second or we get "The process cannot access the file because it is being used by another process"
-    %windir%\System32\timeout.exe /T 1 /NOBREAK >NUL
-
-    echo Compiling installer...
-    "%ISCC_EXE%" "installer\MewgenicsCatStatsInstaller.iss"
-    if errorlevel 1 (
-        echo Error occurred during installer build.
-        pause
-        exit /B 1
-    )
 )
 
 rem Publish the .NET mod
@@ -241,6 +231,17 @@ if "!INCLUDE_INSTALLER!"=="true" (
         exit /B 1
     )
     echo Copied swflist.gon.append to installer\mod\the_spreadsheet_edmund_hates\swfs\swflist.gon.append
+
+    @REM wait 1 second or we get "The process cannot access the file because it is being used by another process"
+    %windir%\System32\timeout.exe /T 1 /NOBREAK >NUL
+
+    echo Compiling installer...
+    "%ISCC_EXE%" "installer\MewgenicsCatStatsInstaller.iss"
+    if errorlevel 1 (
+        echo Error occurred during installer build.
+        pause
+        exit /B 1
+    )
 )
 
 if not "!MEWGENICS_GAME_DIR!" == "not found" (
