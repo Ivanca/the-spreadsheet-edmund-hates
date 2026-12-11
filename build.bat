@@ -37,6 +37,26 @@ set "STEAM_PATH=!STEAM_PATH:/=\!"
         )
     )
 
+rem Ask user for game folder if it wasn't detected automatically
+
+:prompt_game_dir
+if "!MEWGENICS_GAME_DIR!"=="not found" (
+    set /p "MEWGENICS_GAME_DIR=Please enter the Mewgenics game folder (containing Mewgenics.exe). Write 'skip' to skip this step: "
+    
+    if "!MEWGENICS_GAME_DIR!"=="skip" (
+        goto :skip_game_dir
+    )
+    
+    if not exist "!MEWGENICS_GAME_DIR!\Mewgenics.exe" (
+        echo.
+        echo ERROR: Mewgenics.exe not found in the specified folder!
+        echo.
+        set "MEWGENICS_GAME_DIR=not found"
+        goto :prompt_game_dir
+    )
+)
+
+:skip_game_dir
 
 rem Resolve the mods folder: <game>\mods if present, otherwise <game>\Mewtator\mods.
 if exist "!MEWGENICS_GAME_DIR!\mods" (
