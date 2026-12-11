@@ -46,26 +46,15 @@ public partial class TheSpredsheetEdmundHates
 
         string[] newArgs;
         var buffer = new StringBuilder(32768);
-		//? Prefer the bridge directory when the bridge is loaded (original behaviour).
-		//? Calling through a null function pointer when it is not loaded used to crash here, and the bridge-less (single DLL) load path needs the fallback:
-		//? this DLL lives in the same mod folder as the bridge did.
-        string? dllDirectory = null;
-        nint bridge = MewjectorApi.GetModuleHandleA("the_spreadsheet_edmund_hates_MewjectorBridge.dll");
-		if (bridge != 0)
-		{
-			nint fnGetBridgeDirectory = MewjectorApi.GetProcAddress(bridge, "GetBridgeDirectory");
-			if (fnGetBridgeDirectory != 0)
-			{
-				var fnGetBridgeDirectoryDelegate = (delegate* unmanaged[Cdecl]<nint>)(void*)fnGetBridgeDirectory;
-				dllDirectory = Marshal.PtrToStringAnsi(fnGetBridgeDirectoryDelegate());
-			}
-		}
-		if (string.IsNullOrEmpty(dllDirectory))
-			dllDirectory = MewjectorApi.GetOwnModuleDirectory();
+        nint bridge = MewjectorApi.GetModuleHandleA("MewjectorBridge.dll");
+        nint fnGetBridgeDirectory = MewjectorApi.GetProcAddress(bridge, "GetBridgeDirectory");
+        
+        var fnGetBridgeDirectoryDelegate = (delegate* unmanaged[Cdecl]<nint>)(void*)fnGetBridgeDirectory;
+
+        string dllDirectory = Marshal.PtrToStringAnsi(fnGetBridgeDirectoryDelegate());
 
         if (string.IsNullOrEmpty(dllDirectory))
         {
-			ModLog.Write("[HOOK] HookProcessCmds: could not determine mod folder (bridge not loaded and own-directory lookup failed), SWF assets will not be auto-added.");
             return _hookProcessCmds(application, argc, argv);
         }
 
@@ -74,7 +63,7 @@ public partial class TheSpredsheetEdmundHates
         // get the dateCreated time of the dll file
         string dllPath = Path.Combine(ModPath, "the_spreadsheet_edmund_hates.dll");
         dateInstalled = File.GetCreationTime(dllPath);
-        ModLog.Write($"[HOOK] HookProcessCmds: ModPath={ModPath} hasModPaths={hasModPaths} args={string.Join(" ", args)} dateInstalled={dateInstalled:yyyy-MM-dd HH:mm:ss} ");
+        LogStr($"[HOOK] HookProcessCmds: ModPath={ModPath} hasModPaths={hasModPaths} args={string.Join(" ", args)} dateInstalled={dateInstalled:yyyy-MM-dd HH:mm:ss} ");
         // dateInstalled = DateTime.Now.AddDays(-94); // for testing purposes, set the dateInstalled
 
         if (hasModPaths)
@@ -102,12 +91,6 @@ public partial class TheSpredsheetEdmundHates
         }
         else
         {
-			//? argv[0] is the executable path; without it there is nothing sane to splice the arguments into.
-			if (args.Length == 0)
-			{
-				ModLog.Write("[HOOK] HookProcessCmds: empty argv, calling original unchanged.");
-				return _hookProcessCmds(application, argc, argv);
-			}
             // Insert -modpaths + our path immediately after argv[0].
             newArgs = new string[args.Length + 2];
 
@@ -127,7 +110,7 @@ public partial class TheSpredsheetEdmundHates
 
         try
         {
-            ModLog.Write($"[HOOK] HookProcessCmds: Calling _hookProcessCmds with newArgs={string.Join(" ", newArgs)}");
+            LogStr($"[HOOK] HookProcessCmds: Calling _hookProcessCmds with newArgs={string.Join(" ", newArgs)}");
             _hookProcessCmds(
                 application,
                 newArgs.Length,

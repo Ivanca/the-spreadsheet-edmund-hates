@@ -26,7 +26,8 @@ public static class Utils
         return value != 0;
     }
 
-    // Scans each argument as a struct pointer, chasing every pointer-sized field within the first STRUCT_SCAN_BYTES bytes, looking for a C-string == TARGET.
+    // Scans each argument as a struct pointer, chasing every pointer-sized field
+    // within the first STRUCT_SCAN_BYTES bytes, looking for a C-string == TARGET.
     // Reads a MSVC x64 std::string object at strObjPtr.
     // Layout: [+0x00] char* ptr (heap) OR char buf[16] (SSO), [+0x10] size_t size, [+0x18] size_t capacity.
     // SSO when capacity == 15: data is inline at +0x00.  Heap when capacity > 15: +0x00 is char*.
@@ -164,7 +165,8 @@ public static class Utils
 
         if (capacity <= 7)
         {
-            // Small-string optimization: UTF-16 characters are stored directly at +0x00.
+            // Small-string optimization:
+            // UTF-16 characters are stored directly at +0x00.
             return new string(
                 (char*)(obj + 0x00),
                 0,
@@ -184,30 +186,6 @@ public static class Utils
             (int)length
         );
     }
-}
-
-// =====================================================================
-// ModLog
-// Always-on diagnostics for the load/init path.
-// Writes to the chainloader log (mod_logs\chainloader.log) via
-// MewjectorApi.Log. That is the one place every Mewjector mod is
-// expected to log, so there is no need for a separate per-mod file.
-// =====================================================================
-public static class ModLog
-{
-	//? Write one line to the chainloader log. Silently no-ops when the
-	//? chainloader API is unavailable, so logging never breaks init.
-	public static void Write(string message)
-	{
-		try
-		{
-			MewjectorApi.Log(message);
-		}
-		catch
-		{
-			// Logging must never break mod initialization.
-		}
-	}
 }
 
 public static class StringExtensions

@@ -36,7 +36,7 @@ public static class BinaryValidator
                         rva,
                         out long fileOffset))
                 {
-                    ModLog.Write($"Failed to map RVA to file offset: {rva:X}");
+                    MewjectorApi.Log($"Failed to map RVA to file offset: {rva:X}");
                     return false;
                 }
 
@@ -54,7 +54,7 @@ public static class BinaryValidator
 
                     if (read <= 0)
                     {
-                        ModLog.Write($"Failed to read expected number of bytes at RVA: {rva:X}");
+                        MewjectorApi.Log($"Failed to read expected number of bytes at RVA: {rva:X}");
                         return false;
                     }
 
@@ -68,7 +68,7 @@ public static class BinaryValidator
                 {
                     if (actualBuffer[i] != expected[i])
                     {
-						ModLog.Write($"Binary validation failed at RVA: {rva:X} (first diff at +0x{i:X}: expected 0x{expected[i]:X2}, actual 0x{actualBuffer[i]:X2}). Game version mismatch?");
+                        MewjectorApi.Log($"Binary validation failed at RVA: {rva:X}");
                         return false;
                     }
                 }
@@ -78,7 +78,7 @@ public static class BinaryValidator
         }
         catch
         {
-            ModLog.Write("Exception occurred during binary validation.");
+            MewjectorApi.Log("Exception occurred during binary validation.");
             return false;
         }
     }
@@ -246,7 +246,8 @@ public static class BinaryValidator
                 ulong delta =
                     (ulong)rva - start;
 
-                // An RVA can fall inside the virtual part of a section without having bytes in the file.
+                // An RVA can fall inside the virtual part of a
+                // section without having bytes in the file.
                 if (delta >= section.RawSize)
                 {
                     fileOffset = -1;

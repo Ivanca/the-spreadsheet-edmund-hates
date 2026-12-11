@@ -145,13 +145,13 @@ if "%SKIP_BRIDGE%"=="false" (
     rem Load the Visual Studio x64 build environment and compile the DLL
     call "!VCVARS!" || exit /B 1
 
-    cl /LD /O2 /EHsc "the_spreadsheet_edmund_hates_MewjectorBridge.cpp" /Fe:"the_spreadsheet_edmund_hates_MewjectorBridge.dll"
+    cl /LD /O2 /EHsc "MewjectorBridge.cpp" /Fe:"MewjectorBridge.dll"
     if errorlevel 1 exit /B 1
 
     rem Remove intermediate compiler files
-    if exist "the_spreadsheet_edmund_hates_MewjectorBridge.exp" del /Q "the_spreadsheet_edmund_hates_MewjectorBridge.exp"
-    if exist "MewjectorBrthe_spreadsheet_edmund_hates_MewjectorBridgeidge.lib" del /Q "the_spreadsheet_edmund_hates_MewjectorBridge.lib"
-    if exist "the_spreadsheet_edmund_hates_MewjectorBridge.obj" del /Q "the_spreadsheet_edmund_hates_MewjectorBridge.obj"
+    if exist "MewjectorBridge.exp" del /Q "MewjectorBridge.exp"
+    if exist "MewjectorBrMewjectorBridgeidge.lib" del /Q "MewjectorBridge.lib"
+    if exist "MewjectorBridge.obj" del /Q "MewjectorBridge.obj"
 
     endlocal
 ) else (
@@ -215,8 +215,9 @@ echo Copied swflist.gon.append to installer\mod\the_spreadsheet_edmund_hates\swf
 if not "!MEWGENICS_MODS_FOLDER!" == "not found" (
         
     rem Copy the .NET mod to the live Mewgenics installation while live debugging
-    rem Chainloader scans mods/*.dll non-recursively, so DLL goes to mods root.
-    copy /Y "bin\Release\net8.0-windows\win-x64\publish\the_spreadsheet_edmund_hates.dll" "!MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates.dll" >NUL
+    rem DLL goes to the mod's subfolder.
+    if not exist "!MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates" mkdir "!MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates"
+    copy /Y "bin\Release\net8.0-windows\win-x64\publish\the_spreadsheet_edmund_hates.dll" "!MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates\the_spreadsheet_edmund_hates.dll" >NUL
     if errorlevel 1 (
         echo Error occurred during copy of the dll file to the live Mewgenics installation. Maybe the mod folder doesn't exist already?
         pause
@@ -242,14 +243,14 @@ if not "!MEWGENICS_MODS_FOLDER!" == "not found" (
     )
     echo Copied swflist.gon.append to !MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates\swfs\swflist.gon.append
 
-    rem Copy the MewjectorBridge to the live Mewgenics installation
-    copy /Y "the_spreadsheet_edmund_hates_MewjectorBridge.dll" "!MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates_MewjectorBridge.dll" >NUL
+    rem Copy the MewjectorBridge to the live Mewgenics installation (mod subfolder)
+    copy /Y "MewjectorBridge.dll" "!MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates\MewjectorBridge.dll" >NUL
     if errorlevel 1 (
         echo Error occurred during copy of the bridge dll to the live Mewgenics installation.
         pause
         exit /B 1
     )
-    echo Copied the_spreadsheet_edmund_hates_MewjectorBridge.dll to !MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates_MewjectorBridge.dll
+    echo Copied MewjectorBridge.dll to !MEWGENICS_MODS_FOLDER!\MewjectorBridge.dll
 
     rem Copy description.json metadata for the mod manager
     copy /Y "description.json" "!MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates\description.json" >NUL

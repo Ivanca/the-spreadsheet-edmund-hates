@@ -8,7 +8,6 @@ using System.Linq;
 
 public partial class TheSpredsheetEdmundHates
 {
-    //? Gates only the per-frame hook tracing in LogStr(). Load/init diagnostics use ModLog and are always written (see Utils.cs).
     static bool debugLogging = false;
 
     static unsafe delegate* unmanaged<nint, nint> updatePanelLayout;
@@ -94,18 +93,17 @@ class glaiel::SpawnDatabase <class glaiel::SpawnDatabase>
         var buffer = new StringBuilder(32768);
         uint length = GetModuleFileName(IntPtr.Zero, buffer, buffer.Capacity);
         var gamePath = buffer.ToString();
-		//? Init-path diagnostics go through ModLog (always on), not LogStr: a gated log here is how a dead mod stayed silent.
-		ModLog.Write($"MjInit: gamePath={gamePath} length={length} GameBase=0x{MewjectorApi.GameBase:X} ownDir={MewjectorApi.GetOwnModuleDirectory()}");
+        LogStr($"MjInit: gamePath={gamePath} length={length}");
         bool valid = BinaryValidator.Validate(gamePath);
 
         if (!valid)
         {
-			ModLog.Write("Binary validation failed: game executable does not match the expected build, hooks were NOT installed. If the game updated, this mod needs new RVAs/signatures.");
+            LogStr("Binary validation failed.");
             return;
         }
         else
         {
-			ModLog.Write("Binary validation succeeded.");
+            LogStr("Binary validation succeeded.");
         }
 
         Autoinjector();
@@ -192,8 +190,6 @@ class glaiel::SpawnDatabase <class glaiel::SpawnDatabase>
         
         // LogStr($"Gamebase at {MewjectorApi.GameBase:X}...");
         InitNativeFunctions();
-
-		ModLog.Write("MjInit finished: all hooks installed (see chainloader.log for per-hook MJ_InstallHook lines).");
 
     }
 
