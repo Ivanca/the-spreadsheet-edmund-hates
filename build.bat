@@ -27,29 +27,34 @@ if exist "%OVERRIDE_FILE%" (
 :game_folder_autodetect
 
 rem Auto-detect the Mewgenics installation via Steam registry + libraryfolders.vdf.
-set "STEAM_PATH="
 for /F "tokens=2,*" %%A in ('reg query "HKCU\Software\Valve\Steam" /v SteamPath 2^>NUL') do (
     set "STEAM_PATH=%%B"
 )
+if not defined STEAM_PATH (
+    echo [ERROR] Steam not found in registry.
+    pause
+    exit /b 1
+)
 set "STEAM_PATH=!STEAM_PATH:/=\!"
-    rem libraryfolders.vdf lists all Steam library folders
-    set "LF=%STEAM_PATH%\steamapps\libraryfolders.vdf"
-    if exist "%LF%" (
-        for /F "usebackq delims=" %%A in (`findstr /R /C:"path" "%LF%" 2^>NUL`) do (
-            set "LINE=%%A"
-            for %%B in (!LINE!) do set "LAST=%%B"
-            set "LAST=!LAST:"=!"
-            set "LAST=!LAST:\\=\!"
-            set "MANIFEST=!LAST!\steamapps\appmanifest_686060.acf"
-            if exist "!MANIFEST!" (
-                for /F "usebackq delims=" %%M in (`findstr /R /C:"installdir" "!MANIFEST!" 2^>NUL`) do (
-                    for %%B in (%%M) do set "ID=%%B"
-                    set "ID=!ID:"=!"
-                    set "GAME_CAND=!LAST!\steamapps\common\!ID!"
-                    if exist "!GAME_CAND!\Mewgenics.exe" (
-                        set "MEWGENICS_GAME_DIR=!GAME_CAND!"
-                    )
+echo [INFO] Steam path: !STEAM_PATH!
+rem libraryfolders.vdf lists all Steam library folders
+set "LF=%STEAM_PATH%\steamapps\libraryfolders.vdf"
+if exist "%LF%" (
+    for /F "usebackq delims=" %%A in (`findstr /R /C:"path" "%LF%" 2^>NUL`) do (
+        set "LINE=%%A"
+        for %%B in (!LINE!) do set "LAST=%%B"
+        set "LAST=!LAST:"=!"
+        set "LAST=!LAST:\\=\!"
+        set "MANIFEST=!LAST!\steamapps\appmanifest_686060.acf"
+        if exist "!MANIFEST!" (
+            for /F "usebackq delims=" %%M in (`findstr /R /C:"installdir" "!MANIFEST!" 2^>NUL`) do (
+                for %%B in (%%M) do set "ID=%%B"
+                set "ID=!ID:"=!"
+                set "GAME_CAND=!LAST!\steamapps\common\!ID!"
+                if exist "!GAME_CAND!\Mewgenics.exe" (
+                    set "MEWGENICS_GAME_DIR=!GAME_CAND!"
                 )
+            )
         )
     )
 )
@@ -236,7 +241,12 @@ if "!INCLUDE_INSTALLER!"=="true" (
     %windir%\System32\timeout.exe /T 1 /NOBREAK >NUL
 
     echo Compiling installer...
-    "%ISCC_EXE%" "installer\MewgenicsCatStatsInstaller.iss"
+    if not exist "!ISCC_EXE!" (
+        echo ERROR: Inno Setup compiler ISCC.exe was not found:
+        echo   "!ISCC_EXE!"
+        pause
+        exit /B 1
+    )
     if errorlevel 1 (
         echo Error occurred during installer build.
         pause
@@ -282,7 +292,7 @@ if not "!MEWGENICS_GAME_DIR!" == "not found" (
         pause
         exit /B 1
     )
-    echo Copied MewjectorBridge.dll to !MEWGENICS_MODS_FOLDER!\MewjectorBridge.dll
+    echo Copied MewjectorBridge.dll to !MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates\MewjectorBridge.dll
 
     rem Copy description.json metadata for the mod manager
     copy /Y "description.json" "!MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates\description.json" >NUL
