@@ -129,10 +129,12 @@ rem Remove obj and bin folders
 if exist "obj" rmdir /S /Q "obj"
 if exist "bin" rmdir /S /Q "bin"
 
-rem Create installer/mod staging folder if missing
-if not exist "installer\mod" mkdir "installer\mod"
-if not exist "installer\mod\the_spreadsheet_edmund_hates" mkdir "installer\mod\the_spreadsheet_edmund_hates"
-if not exist "installer\mod\the_spreadsheet_edmund_hates\swfs" mkdir "installer\mod\the_spreadsheet_edmund_hates\swfs"
+if "!INCLUDE_INSTALLER!"=="true" (
+    rem Create installer/mod staging folder if missing
+    if not exist "installer\mod" mkdir "installer\mod"
+    if not exist "installer\mod\the_spreadsheet_edmund_hates" mkdir "installer\mod\the_spreadsheet_edmund_hates"
+    if not exist "installer\mod\the_spreadsheet_edmund_hates\swfs" mkdir "installer\mod\the_spreadsheet_edmund_hates\swfs"
+)
 
 if "%SKIP_BRIDGE%"=="false" (
     setlocal
@@ -168,11 +170,17 @@ if "%SKIP_BRIDGE%"=="false" (
     cl /LD /O2 /EHsc "MewjectorBridge.cpp" /Fe:"MewjectorBridge.dll"
     if errorlevel 1 exit /B 1
 
-	rem Remove intermediate compiler files
+    rem Remove intermediate compiler files
     if exist "MewjectorBridge.exp" del /Q "MewjectorBridge.exp"
     if exist "MewjectorBridge.lib" del /Q "MewjectorBridge.lib"
     if exist "MewjectorBridge.obj" del /Q "MewjectorBridge.obj"
 
+    endlocal
+) else (
+    echo Skipping MewjectorBridge build as per SKIP_BRIDGE flag.
+)
+
+if "!INCLUDE_INSTALLER!"=="true" (
     rem Copy MewjectorBridge.dll to the installer
     copy /Y "MewjectorBridge.dll" "installer\mod\the_spreadsheet_edmund_hates\MewjectorBridge.dll" >NUL
     if errorlevel 1 exit /B 1
@@ -180,12 +188,6 @@ if "%SKIP_BRIDGE%"=="false" (
     @REM wait 1 second or we get "The process cannot access the file because it is being used by another process"
     %windir%\System32\timeout.exe /T 1 /NOBREAK >NUL
 
-    endlocal
-) else (
-    echo Skipping MewjectorBridge build as per SKIP_BRIDGE flag.
-)
-
-if "%INCLUDE_INSTALLER%"=="true" (
     echo Compiling installer...
     "%ISCC_EXE%" "installer\MewgenicsCatStatsInstaller.iss"
     if errorlevel 1 (
@@ -205,39 +207,41 @@ if errorlevel 1 (
     exit /B 1
 )
 
-rem Copy the .NET mod to the installer
-copy /Y "bin\Release\net8.0-windows\win-x64\publish\the_spreadsheet_edmund_hates.dll" "installer\mod\the_spreadsheet_edmund_hates\the_spreadsheet_edmund_hates.dll" >NUL
-if errorlevel 1 (
-    echo Error occurred during copy of the .NET mod to the installer.
-    pause
-    exit /B 1
-)
-echo Copied the_spreadsheet_edmund_hates.dll to installer\mod\the_spreadsheet_edmund_hates\the_spreadsheet_edmund_hates.dll
+if "!INCLUDE_INSTALLER!"=="true" (
+    rem Copy the .NET mod to the installer
+    copy /Y "bin\Release\net8.0-windows\win-x64\publish\the_spreadsheet_edmund_hates.dll" "installer\mod\the_spreadsheet_edmund_hates\the_spreadsheet_edmund_hates.dll" >NUL
+    if errorlevel 1 (
+        echo Error occurred during copy of the .NET mod to the installer.
+        pause
+        exit /B 1
+    )
+    echo Copied the_spreadsheet_edmund_hates.dll to installer\mod\the_spreadsheet_edmund_hates\the_spreadsheet_edmund_hates.dll
 
-copy /Y "description.json" "installer\mod\the_spreadsheet_edmund_hates\description.json" >NUL
-if errorlevel 1 (
-    echo Error occurred during copy of description.json.
-    pause
-    exit /B 1
-)
-echo Copied description.json to installer\mod\the_spreadsheet_edmund_hates\description.json
+    copy /Y "description.json" "installer\mod\the_spreadsheet_edmund_hates\description.json" >NUL
+    if errorlevel 1 (
+        echo Error occurred during copy of description.json.
+        pause
+        exit /B 1
+    )
+    echo Copied description.json to installer\mod\the_spreadsheet_edmund_hates\description.json
 
-rem Copy SWF files to the installer
-copy /Y "swf\house_table_stats.swf" "installer\mod\the_spreadsheet_edmund_hates\swfs\house_table_stats.swf" >NUL
-if errorlevel 1 (
-    echo Error occurred during copy of house_table_stats.swf.
-    pause
-    exit /B 1
-)
-echo Copied house_table_stats.swf to installer\mod\the_spreadsheet_edmund_hates\swfs\house_table_stats.swf
+    rem Copy SWF files to the installer
+    copy /Y "swf\house_table_stats.swf" "installer\mod\the_spreadsheet_edmund_hates\swfs\house_table_stats.swf" >NUL
+    if errorlevel 1 (
+        echo Error occurred during copy of house_table_stats.swf.
+        pause
+        exit /B 1
+    )
+    echo Copied house_table_stats.swf to installer\mod\the_spreadsheet_edmund_hates\swfs\house_table_stats.swf
 
-copy /Y "swf\swflist.gon.append" "installer\mod\the_spreadsheet_edmund_hates\swfs\swflist.gon.append" >NUL
-if errorlevel 1 (
-    echo Error occurred during copy of swflist.gon.append.
-    pause
-    exit /B 1
+    copy /Y "swf\swflist.gon.append" "installer\mod\the_spreadsheet_edmund_hates\swfs\swflist.gon.append" >NUL
+    if errorlevel 1 (
+        echo Error occurred during copy of swflist.gon.append.
+        pause
+        exit /B 1
+    )
+    echo Copied swflist.gon.append to installer\mod\the_spreadsheet_edmund_hates\swfs\swflist.gon.append
 )
-echo Copied swflist.gon.append to installer\mod\the_spreadsheet_edmund_hates\swfs\swflist.gon.append
 
 if not "!MEWGENICS_GAME_DIR!" == "not found" (
         
@@ -250,7 +254,7 @@ if not "!MEWGENICS_GAME_DIR!" == "not found" (
         pause
         exit /B 1
     )
-    echo Copied the_spreadsheet_edmund_hates.dll to !MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates.dll
+    echo Copied the_spreadsheet_edmund_hates.dll to !MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates\the_spreadsheet_edmund_hates.dll
 
     rem Copy SWF files to the live install (assets stay inside the mod subfolder)
     if not exist "!MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates\swfs" mkdir "!MEWGENICS_MODS_FOLDER!\the_spreadsheet_edmund_hates\swfs"
