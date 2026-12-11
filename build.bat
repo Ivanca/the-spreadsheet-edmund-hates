@@ -5,9 +5,26 @@ set "SKIP_BRIDGE=false"
 set "MEWGENICS_MODS_FOLDER=not found"
 set "MEWGENICS_GAME_DIR=not found"
 set "ISCC_EXE=C:\Program Files\Inno Setup 7\ISCC.exe"
-
 rem Run from the directory containing this .bat file
 cd /d "%~dp0"
+
+
+rem Check for Mewgenics folder override file
+set "OVERRIDE_FILE=%~dp0build.bat Mewgenics Folder override.txt"
+if exist "%OVERRIDE_FILE%" (
+    set /p "OVERRIDE_PATH=" < "%OVERRIDE_FILE%"
+    if defined OVERRIDE_PATH (
+        if exist "!OVERRIDE_PATH!\Mewgenics.exe" (
+            set "MEWGENICS_GAME_DIR=!OVERRIDE_PATH!"
+            echo Using override Mewgenics folder: !MEWGENICS_GAME_DIR!
+            goto mod_folder_autodetect
+        ) else (
+            echo Override path does not contain Mewgenics.exe: !OVERRIDE_PATH!
+        )
+    )
+)
+
+:game_folder_autodetect
 
 rem Auto-detect the Mewgenics installation via Steam registry + libraryfolders.vdf.
 set "STEAM_PATH="
@@ -33,30 +50,11 @@ set "STEAM_PATH=!STEAM_PATH:/=\!"
                         set "MEWGENICS_GAME_DIR=!GAME_CAND!"
                     )
                 )
-            )
         )
-    )
-
-rem Ask user for game folder if it wasn't detected automatically
-
-:prompt_game_dir
-if "!MEWGENICS_GAME_DIR!"=="not found" (
-    set /p "MEWGENICS_GAME_DIR=Please enter the Mewgenics game folder (containing Mewgenics.exe). Write 'skip' to skip this step: "
-    
-    if "!MEWGENICS_GAME_DIR!"=="skip" (
-        goto :skip_game_dir
-    )
-    
-    if not exist "!MEWGENICS_GAME_DIR!\Mewgenics.exe" (
-        echo.
-        echo ERROR: Mewgenics.exe not found in the specified folder!
-        echo.
-        set "MEWGENICS_GAME_DIR=not found"
-        goto :prompt_game_dir
     )
 )
 
-:skip_game_dir
+:mod_folder_autodetect
 
 rem Resolve the mods folder: <game>\mods if present, otherwise <game>\Mewtator\mods.
 if exist "!MEWGENICS_GAME_DIR!\mods" (
