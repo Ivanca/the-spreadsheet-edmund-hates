@@ -1,5 +1,5 @@
 #define MyAppName "The Spreadsheet Edmund Hates"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.0.3.1"
 
 [Setup]
 AppId={{B9D2A6E0-4E3A-4A0A-9B35-2F6C8A5C1001}
