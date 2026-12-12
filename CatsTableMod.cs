@@ -511,7 +511,13 @@ class glaiel::SpawnDatabase <class glaiel::SpawnDatabase>
     static unsafe nint CatStatsDrawerUpdateHook(nint a1)
     {
         // return catStatsDrawerUpdate(a1);
-        if (previouslyHoveredIndex != -1 && rowDrawers[previouslyHoveredIndex] == a1)
+        //. While the mouse is over one of our rows the original drawer must not update: its Update would re-select its own cat (shared prev/next click slots and the shared selection registration), undoing the selection made by clicking a cat in the table, so the cat is no longer selected in the house after the table is collapsed. Left-window interactions (mutation tooltip, nametag popup) can only happen with the mouse off our rows (currentlyHoveredIndex == -1), where the original drawer still updates.
+        if (a1 == (nint)originalDrawer && currentlyHoveredIndex != -1)
+        {
+            return 0;
+        }
+        //. One extra update for the drawer that was hovered last frame, so its hover state (and the buttons we just enabled/disabled) settles once.
+        if (previouslyHoveredIndex != -1 && previouslyHoveredIndex < rowDrawers.Length && rowDrawers[previouslyHoveredIndex] == a1)
         {
             // continue with the rest of the function (once)
             previouslyHoveredIndex = -1;
@@ -522,18 +528,19 @@ class glaiel::SpawnDatabase <class glaiel::SpawnDatabase>
         }
         else
         {
-            if (currentlyDrawerWithOpenIconsPanel == 0)
-            {
-                if (currentlyHoveredIndex == -1 || rowDrawers[currentlyHoveredIndex] != a1 || (currentlyHoveredIndex == -1 && a1 != (nint)originalDrawer))
-                {
-                    return 0;
-                }
-            }
-            if (currentlyDrawerWithOpenIconsPanel != 0 && currentlyDrawerWithOpenIconsPanel != a1)
+            //. The original drawer drives the game's own house window on the left. Its Update() is what shows mutation tooltips and handles the nametag ("tag icon") popup there, so it must run whenever the mouse is not over one of our rows. Suppressing it outright (the old `currentlyHoveredIndex == -1 || ...` check, which is always true when no our-row is hovered) broke both interactions in the original window.
+            var isOriginalDrawer = a1 == (nint)originalDrawer;
+            //?. Our cloned drawers only update for the row under the mouse, for the drawer whose icons panel is open, or for the original drawer.
+            var isHoveredOurDrawer = currentlyHoveredIndex != -1
+                && currentlyHoveredIndex < rowDrawers.Length
+                && rowDrawers[currentlyHoveredIndex] == a1;
+            var hasOpenIconsPanel = currentlyDrawerWithOpenIconsPanel == a1;
+            if (!isOriginalDrawer && !isHoveredOurDrawer && !hasOpenIconsPanel)
             {
                 return 0;
             }
-            if (!ourPanelIsOpen)
+            //. Cloned drawers stay dormant while our panel is closed; the original drawer above is exempt so the vanilla window keeps working on its own
+            if (!isOriginalDrawer && !ourPanelIsOpen)
             {
                 return 0;
             }
@@ -543,12 +550,13 @@ class glaiel::SpawnDatabase <class glaiel::SpawnDatabase>
         insideCatStatsUpdate = true;
         var result = catStatsDrawerUpdate(a1);
         insideCatStatsUpdate = false;
+        //. Track which drawer owns the open icons panel so it keeps updating (its Update() processes clicks inside the panel). Only the owning drawer may clear the tracking; another drawer updating afterwards must not clobber it.
         var iconsPanelIsOpen = Read<byte>(a1 + 0x71);
         if (iconsPanelIsOpen == 1)
         {
             currentlyDrawerWithOpenIconsPanel = a1;
         }
-        else
+        else if (currentlyDrawerWithOpenIconsPanel == a1)
         {
             currentlyDrawerWithOpenIconsPanel = 0;
         }
@@ -712,16 +720,13 @@ class glaiel::SpawnDatabase <class glaiel::SpawnDatabase>
     {
         // return findButton(a1, a2, a3);
         var result = findButton(a1, a2, a3);
-        if (!ourPanelIsOpen)
-        {
-            return result;
-        }
+        //. Always refresh lastButtonCSD, even while our panel is closed. MutationTooltipHook relies on it to tell a tooltip request for the original (left) window from one for our rows; leaving it stale while our panel is closed suppressed the original drawer's tooltip after our panel had been used once.
         CountExecution(nameof(FindButtonHook));
         if (result != 0)
         {
             if (lastButtonReturned != result)
             {
-                lastButtonCSD = Read<nint>(Read<nint>(Read<nint>(Read<nint>(result + 0x38) + 0x18) + 0x28) + 0x10);
+                lastButtonCSD = GetDrawerFromButton(result);
                 lastButtonReturned = result;
             }
             // LogStr($"[HOOK] result!=0 {result:X} x={x:X}");
@@ -733,6 +738,16 @@ class glaiel::SpawnDatabase <class glaiel::SpawnDatabase>
             lastButtonReturned = 0;
         }
         return result;
+    }
+
+    //. Walks button -> +0x38 -> +0x18 -> +0x28 -> +0x10 to reach the owning CatStatsDrawer, returning 0 when any link is unreadable instead of dereferencing a null/garbage pointer.
+    static unsafe nint GetDrawerFromButton(nint button)
+    {
+        if (!TryReadPointer(button + 0x38, out var owner) || !TryReadPointer(owner + 0x18, out owner) || !TryReadPointer(owner + 0x28, out owner))
+        {
+            return 0;
+        }
+        return TryReadPointer(owner + 0x10, out var drawer) ? drawer : 0;
     }
 
     [UnmanagedCallersOnly]
@@ -747,24 +762,38 @@ class glaiel::SpawnDatabase <class glaiel::SpawnDatabase>
         {
             return 0;
         }
-        if (lastButtonCSD != 0)
+        //. a1 is the calling drawer's CatPart (drawer + 0x48). Walk CatPart -> +0x18 (entity) -> +0x28 (components), the way the old opt1/opt2 did: opt2 is the first component, opt1 is the field at components + 0x10. Either may hold the owning drawer.
+        nint ownerComponent = 0;
+        nint ownerByField = 0;
+        if (TryReadPointer(a1 + 0x18, out var entity) && TryReadPointer(entity + 0x28, out var components))
         {
-            var opt1 = Read<nint>(Read<nint>(Read<nint>(a1 + 0x18) + 0x28) + 0x10);
-            var opt2 = Read<nint>(Read<nint>(Read<nint>(a1 + 0x18) + 0x28));
-            // LogStr($"[HOOK] opt1={opt1:X} opt1={opt2:X} lastButtonCSD={lastButtonCSD:X}");
-            if (opt1 == lastButtonCSD || opt2 == lastButtonCSD)
-            {
-                // LogStr($"[HOOK] MATCH!");
-                return mutationTooltip(a1, a2);
-            }
-            else
-            {
-                // LogStr($"[HOOK] MutationTooltipHook: Return zero !");
-                return 0;
-            }
+            TryReadPointer(components, out ownerComponent);
+            TryReadPointer(components + 0x10, out ownerByField);
+        }
+        // LogStr($"[HOOK] opt1={opt1:X} opt1={opt2:X} lastButtonCSD={lastButtonCSD:X}");
+        //. Unknown owner: we cannot prove this tooltip belongs to another drawer, so fall through to vanilla instead of dereferencing garbage pointers like the old chain did.
+        if (ownerComponent == 0 && ownerByField == 0)
+        {
+            return mutationTooltip(a1, a2);
+        }
+        if (ownerByField == lastButtonCSD || ownerComponent == lastButtonCSD)
+        {
+            // LogStr($"[HOOK] MATCH!");
+            return mutationTooltip(a1, a2);
+        }
+        //. The original drawer owns the left window. When no our-row is hovered the mouse can only be over that window (or nowhere), so its tooltip must pass even if lastButtonCSD still points at one of our drawers from an earlier hover. While an our-row *is* hovered this stays suppressed, which is the dedup the guard above exists for.
+        var isOriginalOwner = originalDrawer != null && (ownerComponent == (nint)originalDrawer || ownerByField == (nint)originalDrawer);
+        if (isOriginalOwner && currentlyHoveredIndex == -1)
+        {
+            return mutationTooltip(a1, a2);
         }
         // LogStr($"[HOOK] lastButtonCSD == 0");
-        return mutationTooltip(a1, a2);
+        if (lastButtonCSD == 0)
+        {
+            return mutationTooltip(a1, a2);
+        }
+        // LogStr($"[HOOK] MutationTooltipHook: Return zero !");
+        return 0;
     }
 
 
@@ -1785,6 +1814,10 @@ private unsafe static nint CatStatsSetSelectionHook(
     //     return 0;
 
     var result = (nint)_catStatsSetSelectionOriginal(drawer, selected, flag);
+    if (!isIteratingOurDrawers && selected != 0 && originalDrawer != null && drawer != (nint)originalDrawer && rowDrawers.Contains(drawer))
+    {
+        _catStatsSetSelectionOriginal((nint)originalDrawer, selected, 1);
+    }
     if (result != 0)
     {
         LogStr(
@@ -2073,6 +2106,8 @@ private unsafe static delegate* unmanaged<nint, nint, byte, nint> _catStatsSetSe
         currentlyHoveredIndex = -1;
         previouslyHoveredIndex = -1;
         currentlyDrawerWithOpenIconsPanel = 0;
+        lastButtonCSD = 0;
+        lastButtonReturned = 0;
         sortByStat = "";
         sortByStatDirection = SortDirection.Descending;
     }
